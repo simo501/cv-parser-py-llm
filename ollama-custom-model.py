@@ -1,30 +1,23 @@
-import ollama
+import argparse
 
-print("Deleting old model")
+SYSTEM_PROMPT = (
+    'Sei uno strumento che analizza il testo. Non commentare e non fare domande. '
+    'Estrai solo università, corso di laurea e voto di laurea. Rispondi su tre righe: '
+    'Università: ...\nCorso di Laurea: ...\nVoto di Laurea: ...\n'
+    'Università e corso devono essere presenti nel testo; lascia vuoti i campi sconosciuti.'
+)
 
-ollama.delete(model='universities-finder:latest')
 
-print("Creating ollama model...")
+def main():
+    import ollama
 
-ollama.create(model='universities-finder', 
-                      from_='qwen3:8b', 
-                      system="Sei uno strumento che analizza del testo quindi NON puoi COMMENTARE e NON fare DOMANDE. " \
-                      "Devi estrarre dal testo che ti viene fornito solo 3 cose: Università (che può essere scritto come universit), Corso di Laurea e Voto di Laurea" \
-                      "Hai l'obbligo di rispondere seguendo questo format della risposta:" \
-                      "Università:" \
-                      "Corso di Laurea:" \
-                      "Voto di Laurea:" \
-                      "il primo ed il secondo campo sono obbligatori, devono contenere entrambi al massimo una cosa e devono avere senso, il terzo completalo solo quando lo trovi con certezza",)
+    parser = argparse.ArgumentParser(description='Create or update the Ollama extraction model.')
+    parser.add_argument('--name', default='universities-finder')
+    parser.add_argument('--base-model', default='qwen3:8b')
+    args = parser.parse_args()
+    ollama.create(model=args.name, from_=args.base_model, system=SYSTEM_PROMPT)
+    print(f'Model ready: {args.name}')
 
-def check_model(model_name):
-    # Recupera la lista dei modelli presenti
-    response = ollama.list()
-    models = [m['model'] for m in response['models']]
-    print(models)
-    
-    if model_name in models:
-        print(f"The model \t{model_name}\t is available.")
-    else:
-        print(f"The model \t{model_name}\t is not available.")
 
-check_model('universities-finder:latest')
+if __name__ == '__main__':
+    main()

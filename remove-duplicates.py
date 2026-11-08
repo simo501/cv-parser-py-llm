@@ -1,25 +1,35 @@
+import argparse
 import hashlib
-import os
+from pathlib import Path
 
-# Cartella da controllare
-DIR = "ready pdfs/"
 
-hash_map = {}
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as file:
+        for chunk in iter(lambda: file.read(65536), b''):
+            digest.update(chunk)
+    return digest.digest()
 
-def sha256(file_path):
-    h = hashlib.sha256()
-    with open(file_path, "rb") as f:
-        for chunk in iter(lambda: f.read(8192), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
-for filename in os.listdir(DIR):
-    file_path = os.path.join(DIR, filename)
-    if os.path.isfile(file_path):
-        file_hash = sha256(file_path)
-        print(f"File: {file_path}, SHA-256: {file_hash}")
-        if file_hash in hash_map:
-            print(f"CANCELLO il Duplicato trovato: {file_path} (uguale a {hash_map[file_hash]})")
-            os.remove(file_path)
+def main():
+    parser = argparse.ArgumentParser(description='Find identical files; deletion requires --delete.')
+    parser.add_argument('directory', type=Path)
+    parser.add_argument('--delete', action='store_true', help='Delete duplicates after the first file')
+    args = parser.parse_args()
+    if not args.directory.is_dir():
+        parser.error(f'Not a directory: {args.directory}')
+    seen = {}
+    for path in sorted(args.directory.iterdir()):
+        if not path.is_file() or path.is_symlink():
+            continue
+        digest = sha256(path)
+        if digest in seen:
+            print(f'{path} duplicates {seen[digest]}' + (' (deleted)' if args.delete else ''))
+            if args.delete:
+                path.unlink()
         else:
-            hash_map[file_hash] = file_path
+            seen[digest] = path
+
+
+if __name__ == '__main__':
+    main()

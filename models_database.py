@@ -1,24 +1,35 @@
-from pydantic import BaseModel, ValidationError, Field
+"""Schemas for the intermediate occurrences and final education databases.
+
+The Italian field names are part of the JSON format and must remain stable.
+"""
+
+from pydantic import BaseModel
+
 
 class Occorrenza(BaseModel):
-    parola:     str = Field(default="")
-    testo:      str = Field(default="")
+    parola: str = ''
+    testo: str = ''
+
 
 class UtenteOccorrenze(BaseModel):
-    nome:       str = Field(default="")
+    nome: str = ''
     occorrenze: list[Occorrenza]
 
+
 class BodyUtenti(BaseModel):
-    utenti:     list[UtenteOccorrenze]
+    utenti: list[UtenteOccorrenze]
+
 
 class Universita(BaseModel):
-    nome:       str = Field(default="")
-    corso:      str = Field(default="")
-    voto:       str = Field(default="")
+    nome: str = ''
+    corso: str = ''
+    voto: str = ''
+
 
 class UtenteUniversita(BaseModel):
-    nome:       str = Field(default="")
+    nome: str = ''
     universita: list[Universita]
 
+
 class BodyUtenteUniversita(BaseModel):
-    utenti:     list[UtenteUniversita] 
+    utenti: list[UtenteUniversita]

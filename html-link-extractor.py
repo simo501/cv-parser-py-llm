@@ -1,19 +1,22 @@
-from bs4 import BeautifulSoup
 import argparse
+from pathlib import Path
+from bs4 import BeautifulSoup
+
 
 def extract_links(input_path, output_path):
-    with open(input_path, encoding="utf-8") as f:
-        soup = BeautifulSoup(f, "html.parser")
-    links = [a["href"] for a in soup.find_all("a", title="Curriculum vitae")]
+    soup = BeautifulSoup(Path(input_path).read_text(encoding='utf-8'), 'html.parser')
+    links = [a['href'] for a in soup.find_all('a', title='Curriculum vitae', href=True)]
+    Path(output_path).write_text('\n'.join(links) + ('\n' if links else ''), encoding='utf-8')
+    print(f'Estratti {len(links)} link.')
 
-    with open(output_path, "w") as f:
-        f.write("\n".join(links))
-    print(f"Estratti {len(links)} link.")
-            
-parser = argparse.ArgumentParser(description="Parser CV Elezioni 2022")
-parser.add_argument("-i", "--input-html", help="File HTML sorgente", required=True)
-parser.add_argument("-o", "--output-links", help="File TXT per link estratti", required=True)
-# parser.add_argument("-ipl", "--input-links", help="File TXT con link da scaricare")
-args = parser.parse_args()  
 
-extract_links(args.input_html, args.output_links)
+def main():
+    parser = argparse.ArgumentParser(description='Extract CV links from an HTML file.')
+    parser.add_argument('-i', '--input-html', required=True)
+    parser.add_argument('-o', '--output-links', required=True)
+    args = parser.parse_args()
+    extract_links(args.input_html, args.output_links)
+
+
+if __name__ == '__main__':
+    main()
