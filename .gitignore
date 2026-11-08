@@ -1,12 +1,53 @@
-ocred pdfs/
-ready pdfs/
-ready pdfs copy/
-ready pdfs backup/
-vanilla pdfs/
-vanilla pdfs copy/
-ready text/
-ocr forced/
-output/
-nlp-tests/
-database.json
-.
+# CVs and generated pipeline data (may contain personal information)
+/cv/
+/ocr pdfs/
+/ready text/
+/output/
+/occurrences.json
+/education.json
+/database.json
+
+# Legacy working directories
+/ocred pdfs/
+/ready pdfs/
+/ready pdfs copy/
+/ready pdfs backup/
+/vanilla pdfs/
+/vanilla pdfs copy/
+/ocr forced/
+/nlp-tests/
+
+# Interrupted model runs and temporary JSON writes
+*.checkpoint
+*.checkpoint.tmp
+*.json.tmp
+
+# Python environments and generated files
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+build/
+dist/
+*.egg-info/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Editor and operating system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
