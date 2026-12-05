@@ -23,8 +23,8 @@ def convert_pdf(path, output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description='Convert PDF files to text using pdftotext.')
-    parser.add_argument('-i', '--input-folder', type=Path, default=Path('ocr pdfs'))
-    parser.add_argument('-o', '--output-folder', type=Path, default=Path('ready text'))
+    parser.add_argument('-i', '--input-folder', type=Path, default=Path('raw_data/ocr pdfs'))
+    parser.add_argument('-o', '--output-folder', type=Path, default=Path('raw_data/ready text'))
     parser.add_argument('-j', '--jobs', type=int, default=4)
     args = parser.parse_args()
     if not args.input_folder.is_dir() or args.jobs < 1:

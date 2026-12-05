@@ -1,5 +1,6 @@
 pydantic>=2,<3
 ollama>=0.5,<1
 beautifulsoup4>=4,<5
+pypdf>=6.21,<7
 
-openai>=1.68,<3
+openai>=3.46,<4

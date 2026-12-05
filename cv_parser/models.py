@@ -34,6 +34,8 @@ class Qualification(BaseModel):
     degree_type: Optional[DegreeType]
     field_of_study: Optional[str]
     graduation_year: Optional[int]
+    # Default keeps previously saved results readable without inventing a grade.
+    graduation_grade: Optional[str] = None
     status: Status
     evidence: str
 

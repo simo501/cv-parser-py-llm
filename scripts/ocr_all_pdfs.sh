@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-input_dir=${1:-"cv"}
-output_dir=${2:-"ocr pdfs"}
+input_dir=${1:-"raw_data/cv"}
+output_dir=${2:-"raw_data/ocr pdfs"}
 parallel_pdfs=${3:-4}
 jobs_per_pdf=${4:-2}
 

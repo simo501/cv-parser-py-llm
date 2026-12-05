@@ -1,5 +1,5 @@
 """Extract structured qualifications using the OpenAI Responses API."""
-from education_models import EducationResult
+from .models import EducationResult
 
 
 class IncompleteResponseError(ValueError):
@@ -17,7 +17,7 @@ If none of these education records are mentioned, return an empty education list
 
 Use one record per qualification. Preserve the original institution and program
 names where possible. Use null for any missing institution, program, degree type
-or graduation year; never invent or infer missing facts.
+or graduation year or grade; never invent or infer missing facts.
 The field named university holds the institution name for every record: for a
 secondary-school record use the school name, not a university. Use field_of_study
 for the stated school track or diploma subject, if available. Mention of a school
@@ -56,6 +56,14 @@ Choose status conservatively:
 - UNKNOWN when the available text does not establish the status.
 Set graduation_year only for an explicitly supported year of completion; an expected
 graduation date, enrollment date or ordinary date range is not a graduation year.
+
+Set graduation_grade to the final university graduation grade explicitly associated
+with this qualification. Preserve its original notation, denominator and honors,
+for example '110 e lode/110', '105/110' or 'First Class Honours'. Do not convert
+grades, assume a denominator or add honors. Do not copy grades from another degree,
+individual exams, admission tests, a GPA or an expected grade. If the association
+is unclear or no final grade is stated, use null. For secondary-school records,
+use null in graduation_grade. Include the grade in evidence where possible.
 
 For each qualification, evidence must be a nonempty, continuous, verbatim excerpt
 from the supplied CV text, not a summary or reconstructed sentence. Select the

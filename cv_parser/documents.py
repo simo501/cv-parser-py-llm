@@ -1,13 +1,9 @@
 """Extract text from the formats supported by the existing project."""
-import importlib.util
 import subprocess
 import tempfile
 from pathlib import Path
 
-# Reuse the existing pdftotext conversion rather than duplicating its invocation.
-_spec = importlib.util.spec_from_file_location('pdf_converter', Path(__file__).with_name('translate-pdf-2-text.py'))
-_converter = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_converter)
+from .pdf_text import convert_pdf
 
 
 def extract_text(path, use_ocr=True):
@@ -30,7 +26,7 @@ def extract_text(path, use_ocr=True):
                 ['ocrmypdf', '-l', 'ita', '--skip-text', '--rotate-pages', '--deskew', str(path), str(pdf)],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
             )
-        error = _converter.convert_pdf(pdf, temporary)
+        error = convert_pdf(pdf, temporary)
         if error:
             raise ValueError('PDF text extraction failed')
         return (temporary / (pdf.stem + '.txt')).read_text(encoding='utf-8')

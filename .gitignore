@@ -1,3 +1,6 @@
+# All local source data, intermediate files and dataset exports
+/raw_data/
+
 # CVs and generated pipeline data (may contain personal information)
 /cv/
 /ocr pdfs/

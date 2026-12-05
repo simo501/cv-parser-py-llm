@@ -8,10 +8,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from education_models import DegreeType, EducationResult, Qualification, Status
-from document_text import extract_text
-from extract_education import run_batch, write_csv
-from openai_education import extract_education
+from cv_parser.models import DegreeType, EducationResult, Qualification, Status
+from cv_parser.documents import extract_text
+from cv_parser.batch import run_batch, write_csv
+from cv_parser.openai import extract_education
 
 
 def qualification(**changes):
@@ -84,6 +84,26 @@ class OpenAIPipelineTests(unittest.TestCase):
             self.assertEqual(rows[-1]['filename'], 'vuoto.txt')
             self.assertEqual(rows[-1]['status'], '')
 
+    def test_graduation_grades_preserved_per_qualification(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'grades.csv'
+            qualifications = [
+                qualification(graduation_grade='110/110, con lode'),
+                qualification(graduation_grade='105/110'),
+            ]
+            # Old state files did not have a graduation_grade field.
+            old_result = qualification().model_dump(mode='json')
+            old_result.pop('graduation_grade')
+            records = {
+                'a.txt': {'result': EducationResult(education=qualifications).model_dump(mode='json')},
+                'b.txt': {'result': {'education': [old_result]}},
+            }
+            write_csv(output, records)
+            with output.open(encoding='utf-8', newline='') as file:
+                rows = list(csv.DictReader(file))
+            self.assertEqual([row['graduation_grade'] for row in rows],
+                             ['110/110, con lode', '105/110', ''])
+
     def test_failure_retry_resume_and_changed_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -94,7 +114,7 @@ class OpenAIPipelineTests(unittest.TestCase):
             output = root / 'out.csv'
             empty = EducationResult(education=[])
             messages = io.StringIO()
-            with contextlib.redirect_stdout(messages), patch('extract_education.extract_education', side_effect=[empty, RuntimeError('secret')]) as api:
+            with contextlib.redirect_stdout(messages), patch('cv_parser.batch.extract_education', side_effect=[empty, RuntimeError('secret')]) as api:
                 self.assertEqual(run_batch(inputs, output, 'test', object()), 1)
                 self.assertEqual(api.call_count, 2)
             self.assertIn('Failed: b.txt', messages.getvalue())
@@ -103,13 +123,13 @@ class OpenAIPipelineTests(unittest.TestCase):
                 rows = list(csv.DictReader(file))
             self.assertEqual([(row['filename'], row['status']) for row in rows],
                              [('a.txt', ''), ('b.txt', 'FAILED')])
-            with patch('extract_education.extract_education', return_value=empty) as api:
+            with patch('cv_parser.batch.extract_education', return_value=empty) as api:
                 self.assertEqual(run_batch(inputs, output, 'test', object()), 0)
                 self.assertEqual(api.call_count, 1)
             with output.open(encoding='utf-8', newline='') as file:
                 self.assertEqual([row['status'] for row in csv.DictReader(file)], ['', ''])
             (inputs / 'a.txt').write_text('changed')
-            with patch('extract_education.extract_education', side_effect=RuntimeError('fail')):
+            with patch('cv_parser.batch.extract_education', side_effect=RuntimeError('fail')):
                 self.assertEqual(run_batch(inputs, output, 'test', object()), 1)
             with output.open(encoding='utf-8', newline='') as file:
                 self.assertEqual([(row['filename'], row['status']) for row in csv.DictReader(file)],
@@ -120,9 +140,9 @@ class OpenAIPipelineTests(unittest.TestCase):
             root = Path(directory)
             (root / 'a.txt').write_text('A')
             output = root / 'result.csv'
-            with patch('extract_education.extract_education', side_effect=RuntimeError('offline')):
+            with patch('cv_parser.batch.extract_education', side_effect=RuntimeError('offline')):
                 self.assertEqual(run_batch(root, output, 'test', object()), 1)
-            with patch('extract_education.extract_education', return_value=EducationResult(education=[])):
+            with patch('cv_parser.batch.extract_education', return_value=EducationResult(education=[])):
                 self.assertEqual(run_batch(root, output, 'test', object()), 0)
 
 

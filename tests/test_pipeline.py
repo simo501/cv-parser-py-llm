@@ -1,4 +1,3 @@
-import importlib.util
 import tempfile
 import unittest
 import json
@@ -7,18 +6,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def load(name, filename):
-    spec = importlib.util.spec_from_file_location(name, ROOT / filename)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-generator = load('generator', 'database-generator.py')
-parser = load('parser', 'ollama-data-parser.py')
+from cv_parser.legacy import contexts as generator
+from cv_parser.legacy import ollama_parser as parser
 
 
 class PipelineTests(unittest.TestCase):
@@ -34,7 +23,7 @@ class PipelineTests(unittest.TestCase):
             (folder / 'ignored.pdf').write_text('università', encoding='utf-8')
             output = folder / 'result.json'
             generator.dump_by_keywords(folder, ['diploma'], output)
-            from models_database import BodyUtenti
+            from cv_parser.legacy.models import BodyUtenti
             result = BodyUtenti.model_validate_json(output.read_text(encoding='utf-8'))
             self.assertEqual([user.nome for user in result.utenti], ['Tito Rossi'])
             self.assertEqual(len(result.utenti[0].occorrenze), 1)

@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from models_database import BodyUtenti, BodyUtenteUniversita, Universita, UtenteUniversita
+from .models import BodyUtenti, BodyUtenteUniversita, Universita, UtenteUniversita
 
 
 def clean_value(value):

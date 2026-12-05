@@ -28,8 +28,8 @@ def download(url, destination):
 
 def main():
     parser = argparse.ArgumentParser(description='Download CVs, skipping files already present.')
-    parser.add_argument('--links', type=Path, default=Path('assets/cv_links.txt'))
-    parser.add_argument('--output-folder', type=Path, default=Path('cv'))
+    parser.add_argument('--links', type=Path, default=Path('raw_data/assets/cv_links.txt'))
+    parser.add_argument('--output-folder', type=Path, default=Path('raw_data/cv'))
     args = parser.parse_args()
     try:
         lines = args.links.read_text(encoding='utf-8').splitlines()

@@ -3,8 +3,8 @@ import json
 import re
 from pathlib import Path
 
-from document_text import extract_text
-from models_database import BodyUtenti, Occorrenza, UtenteOccorrenze
+from ..documents import extract_text
+from .models import BodyUtenti, Occorrenza, UtenteOccorrenze
 
 EDUCATION_KEYWORDS = (
     'universit', 'laure', 'ateneo', 'politecnico', 'facolt', 'dottorat',
