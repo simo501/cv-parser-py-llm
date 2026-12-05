@@ -11,10 +11,20 @@ from pydantic import ValidationError
 
 from .documents import extract_text
 from .models import EducationResult
-from .openai import EmptyEvidenceError, IncompleteResponseError, extract_education
+from .openai import EmptyEvidenceError, IncompleteResponseError, PROMPT, extract_education
+from .institutions import CATALOG_PATH, RESOLVER_VERSION
 
-CSV_COLUMNS = ['filename', 'university', 'degree_type', 'field_of_study', 'graduation_year', 'graduation_grade', 'status', 'evidence']
-PIPELINE_VERSION = '1'
+CSV_COLUMNS = ['filename', 'university', 'institution_raw', 'study_city', 'institution_resolution',
+               'institution_evidence', 'degree_type', 'field_of_study', 'graduation_year',
+               'graduation_grade', 'grade_evidence', 'status', 'evidence']
+PIPELINE_VERSION = '2'
+
+
+def configuration_hash():
+    config = {'prompt': PROMPT, 'schema': EducationResult.model_json_schema(),
+              'resolver': RESOLVER_VERSION, 'catalog_sha256': file_hash(CATALOG_PATH),
+              'pdf_text': 'pdftotext-layout'}
+    return hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
 
 
 def file_hash(path):
@@ -94,10 +104,12 @@ def run_batch(input_dir, output_path, model, client, use_ocr=True):
         save_state(state_path, records, failed_files)
         write_csv(output_path, records, failed_files)
     failures = 0
+    config_hash = configuration_hash()
     for index, path in enumerate(paths, 1):
         try:
             digest = file_hash(path)
-            signature = {'sha256': digest, 'model': model, 'ocr': use_ocr, 'pipeline': PIPELINE_VERSION}
+            signature = {'sha256': digest, 'model': model, 'ocr': use_ocr,
+                         'pipeline': PIPELINE_VERSION, 'configuration_sha256': config_hash}
             previous = records.get(path.name)
             if previous and all(previous.get(key) == value for key, value in signature.items()):
                 print(f'[{index}/{len(paths)}] Already completed; skipped')
@@ -141,7 +153,7 @@ def run_batch(input_dir, output_path, model, client, use_ocr=True):
 def main():
     parser = argparse.ArgumentParser(description='Extract secondary and university education from PDF and text CVs.')
     parser.add_argument('-i', '--input-dir', type=Path, default=Path('raw_data/cv'))
-    parser.add_argument('-o', '--output', type=Path, default=Path('raw_data/output/education.csv'))
+    parser.add_argument('-o', '--output', type=Path, default=Path('raw_data/output/database/education.csv'))
     parser.add_argument('--model', default=os.environ.get('OPENAI_MODEL', 'gpt-4o-mini'))
     parser.add_argument('--no-ocr', action='store_true', help='Use pdftotext directly for digital PDFs')
     args = parser.parse_args()

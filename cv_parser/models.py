@@ -28,14 +28,26 @@ class Status(str, Enum):
     UNKNOWN = 'UNKNOWN'
 
 
+class InstitutionResolution(str, Enum):
+    EXPLICIT = 'explicit'
+    RESOLVED = 'resolved'
+    AMBIGUOUS = 'ambiguous'
+
+
 class Qualification(BaseModel):
     model_config = ConfigDict(extra='forbid')
     university: Optional[str]
+    # Nullable defaults preserve readability of old CSV state files.
+    institution_raw: Optional[str] = None
+    study_city: Optional[str] = None
+    institution_resolution: Optional[InstitutionResolution] = None
+    institution_evidence: Optional[str] = None
     degree_type: Optional[DegreeType]
     field_of_study: Optional[str]
     graduation_year: Optional[int]
     # Default keeps previously saved results readable without inventing a grade.
     graduation_grade: Optional[str] = None
+    grade_evidence: Optional[str] = None
     status: Status
     evidence: str
 

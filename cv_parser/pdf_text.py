@@ -9,7 +9,7 @@ def convert_pdf(path, output_dir):
     output = output_dir / (path.stem + '.txt')
     try:
         result = subprocess.run(
-            ['pdftotext', '-enc', 'UTF-8', str(path), str(output)],
+            ['pdftotext', '-layout', '-enc', 'UTF-8', str(path), str(output)],
             capture_output=True,
             text=True,
             check=False,
@@ -23,7 +23,7 @@ def convert_pdf(path, output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description='Convert PDF files to text using pdftotext.')
-    parser.add_argument('-i', '--input-folder', type=Path, default=Path('raw_data/ocr pdfs'))
+    parser.add_argument('-i', '--input-folder', type=Path, default=Path('raw_data/ocr/ready_for_pdf2text'))
     parser.add_argument('-o', '--output-folder', type=Path, default=Path('raw_data/ready text'))
     parser.add_argument('-j', '--jobs', type=int, default=4)
     args = parser.parse_args()

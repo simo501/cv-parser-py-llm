@@ -24,6 +24,10 @@ class PDFTokenTests(unittest.TestCase):
             qualification = schema['$defs']['Qualification']
             self.assertIn('graduation_grade', qualification['required'])
             self.assertNotIn('default', qualification['properties']['graduation_grade'])
+            for name in ('institution_raw', 'institution_resolution', 'institution_evidence', 'study_city',
+                         'grade_evidence'):
+                self.assertIn(name, qualification['required'])
+                self.assertNotIn('default', qualification['properties'][name])
 
     def test_counts_resume_failures_and_changed_files(self):
         with tempfile.TemporaryDirectory() as directory:

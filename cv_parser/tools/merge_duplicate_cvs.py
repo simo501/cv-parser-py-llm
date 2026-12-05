@@ -95,8 +95,8 @@ def consolidate(input_path, output_path, pdf_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', type=Path, default=Path('raw_data/output/cv_con_licei_master.csv'))
-    parser.add_argument('--output', type=Path, default=Path('raw_data/output/cv_con_licei_master_senza_duplicati.csv'))
+    parser.add_argument('--input', type=Path, default=Path('raw_data/output/database/cv_con_licei_master.csv'))
+    parser.add_argument('--output', type=Path, default=Path('raw_data/output/database/cv_con_licei_master_senza_duplicati.csv'))
     parser.add_argument('--pdf-dir', type=Path, default=Path('raw_data/cv'))
     args = parser.parse_args()
     consolidate(args.input, args.output, args.pdf_dir)

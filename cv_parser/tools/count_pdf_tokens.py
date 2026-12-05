@@ -120,7 +120,7 @@ def count_directory(client, input_dir, output, model='gpt-6.1-sol', detail='high
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('-i', '--input-dir', type=Path, default=Path('raw_data/cv'))
-    parser.add_argument('-o', '--output', type=Path, default=Path('raw_data/output/pdf_tokens.json'))
+    parser.add_argument('-o', '--output', type=Path, default=Path('raw_data/output/reports/tokens/pdf_tokens.json'))
     parser.add_argument('--model', default='gpt-6.1-sol')
     parser.add_argument('--detail', choices=['auto', 'low', 'high'], default='high')
     parser.add_argument('--limit', type=int, help='Count only the first N PDFs in filename order')
