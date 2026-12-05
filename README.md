@@ -1,6 +1,6 @@
 # CV education extractor
 
-Estrae dai CV i passaggi relativi alla formazione e usa un modello Ollama locale per individuare università, corsi di laurea e voti. È pensato soprattutto per CV in italiano. OCR e LLM possono commettere errori: verifica sempre i risultati.
+Estrae dai CV la formazione universitaria e, con OpenAI, anche la scuola superiore. È pensato soprattutto per CV in italiano. OCR e LLM possono commettere errori: verifica sempre i risultati.
 
 ## Installazione
 
@@ -10,11 +10,36 @@ Servono Python 3.9+, `pdftotext`, [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPD
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-ollama pull qwen3:8b
-python ollama-custom-model.py
 ```
 
-Avvia il server Ollama se non è già attivo. Il comando crea o aggiorna il modello locale `universities-finder`; `--base-model` e `--name` consentono di cambiarne base e nome.
+Per la sola pipeline locale Ollama, avvia il server ed esegui `ollama pull qwen3:8b` e `python ollama-custom-model.py`. Quest’ultimo crea o aggiorna `universities-finder`; `--base-model` e `--name` consentono di cambiarne base e nome.
+
+## Pipeline OpenAI: PDF o testo → CSV
+
+Installa le dipendenze, imposta la chiave nell’ambiente senza inserirla nel codice e avvia l’estrazione:
+
+```sh
+pip install -r requirements.txt
+export OPENAI_API_KEY="la-tua-chiave"
+export OPENAI_MODEL="gpt-4o-mini"  # facoltativo: serve un modello con Structured Outputs
+python extract_education.py --input-dir cv --output output/education.csv
+```
+
+La cartella di input viene letta al primo livello e può contenere PDF e file `.txt` UTF-8 o Latin-1 (usato come ripiego se non sono UTF-8). Le nuove conversioni PDF producono testo UTF-8. Per i PDF lo script usa OCRmyPDF/Tesseract e `pdftotext` come la pipeline esistente, con OCR italiano e pagine già testuali preservate. Se i PDF sono già digitali, aggiungi `--no-ocr` per usare direttamente `pdftotext`. `--model` sovrascrive `OPENAI_MODEL`. Le richieste inviano il **testo completo del CV** a OpenAI e impostano `store=False`: valuta autorizzazioni, costi e politiche di conservazione applicabili prima di eseguirle. Il testo completo aiuta a non perdere qualifiche, ma i CV molto lunghi possono superare il contesto del modello.
+
+Il CSV UTF-8 contiene una riga per ciascun percorso universitario o di scuola superiore, oppure una riga vuota per un CV senza percorsi identificati. La colonna `university` contiene il nome dell’istituzione, anche quando si tratta di una scuola. `degree_type` può essere `LICEO`, `DIPLOMA_SCUOLA_SUPERIORE`, `LAUREA_INDEFINITO` (laurea citata senza livello specificato), `LAUREA_TRIENNALE`, `LAUREA_MAGISTRALE`, `LAUREA_MAGISTRALE_CICLO_UNICO`, `MASTER` (master di tipo non specificato), `MASTER_I_LIVELLO`, `MASTER_II_LIVELLO`, `DOTTORATO`, `LAUREA_VECCHIO_ORDINAMENTO`, `ALTRO_TITOLO_UNIVERSITARIO`, `UNKNOWN` o vuoto se non noto. Status: `COMPLETED`, `ONGOING`, `INCOMPLETE`, `UNKNOWN`. Il modello interpreta queste categorie: verifica sempre le evidenze e i risultati, in particolare titoli multipli e stati di completamento. Il campo `evidence` deve contenere testo, ma non viene verificato automaticamente che sia presente nel CV originale.
+
+Accanto al CSV viene salvato `<nome>.csv.state.json`, contenente hash, configurazione e risultati. Ogni risultato viene salvato subito; rilancia lo stesso comando per saltare i file già completati e riprovare quelli falliti. File modificati o un modello diverso vengono rielaborati; risultati di file rimossi dall’input vengono rimossi dal CSV. Usa un CSV distinto per ogni cartella di input e non avviare due processi sullo stesso output contemporaneamente. I file falliti hanno una riga con `status` uguale a `FAILED` (errore di elaborazione, non stato del titolo); vengono riprovati al prossimo avvio. Il comando termina con codice diverso da zero se ci sono errori. Non cancellare lo stato se vuoi riprendere il lavoro. I CV completati prima dell’aggiunta dei licei non vengono rielaborati automaticamente: per includerli usa un nuovo file CSV; questo comporta nuove richieste API e costi.
+
+La cartella predefinita `output/` e i file di stato sono ignorati da Git; un percorso CSV personalizzato potrebbe non esserlo. CSV e stato contengono dati personali: proteggili e cancellali secondo le tue necessità. `store=False` non elimina automaticamente gli altri eventuali obblighi o tempi di conservazione del servizio.
+
+## Consolidare copie dello stesso CV
+
+```sh
+python3 merge_duplicate_cvs.py --input output/cv_con_licei_master.csv --pdf-dir cv --output output/cv_con_licei_master_senza_duplicati.csv
+```
+
+Lo script crea un nuovo CSV senza sovrascrivere quello originale o un output esistente. La colonna `persona` è ricavata dal nome del file, sostituendo gli underscore con spazi; se il formato non è riconosciuto resta vuota. La grafia è quella del nome file e potrebbe non conservare apostrofi o maiuscole originali. `pdf_diversi` vale `SI` quando lo stesso nome è associato a PDF con hash diversi: possono essere versioni diverse, file identici nel testo ma differenti nei metadati, o omonimi. Riconosce come copie soltanto i file con lo stesso nome di persona nel nome file e PDF identici per SHA-256. Unisce le righe identiche tra queste copie, conserva tutte le righe diverse e riporta i file di provenienza nella colonna `source_files`; `filename` indica il primo file della riga. Mantiene il massimo numero di occorrenze della stessa riga in un singolo file, perché possono rappresentare titoli distinti. PDF diversi, mancanti o con nomi non riconosciuti restano separati. Lo script non corregge errori del modello né identifica qualifiche equivalenti espresse con parole diverse.
 
 ## Scaricare i CV
 
@@ -26,7 +51,7 @@ python download-cvs.py
 
 Il comando salta i file già scaricati e registra gli errori in `cv/download-errors.txt`. Ripetilo per riprovare i download falliti. URL diversi con lo stesso nome vengono segnalati senza sovrascrivere i file. Usa `--links` e `--output-folder` per scegliere percorsi diversi.
 
-## Utilizzo
+## Pipeline Ollama esistente
 
 ```sh
 # Facoltativo: OCR delle pagine senza testo, in italiano
@@ -52,6 +77,11 @@ L’analisi Ollama salva un checkpoint dopo ogni persona: riesegui lo stesso com
 
 | File o cartella | Funzione |
 | --- | --- |
+| `extract_education.py` | Gestisce batch OpenAI, ripresa e CSV. |
+| `merge_duplicate_cvs.py` | Consolida le righe identiche provenienti da copie identiche dei CV. |
+| `document_text.py` | Riusa OCRmyPDF e la conversione PDF→testo. |
+| `openai_education.py` | Richiede e verifica l’estrazione strutturata. |
+| `education_models.py` | Definisce lo schema e le categorie dei titoli. |
 | `download-cvs.py` | Scarica i CV dai link, con ripresa e rapporto degli errori. |
 | `ocr_all_pdfs.sh` | Applica OCR ai PDF di una cartella. |
 | `translate-pdf-2-text.py` | Converte i PDF in file di testo con `pdftotext`. |

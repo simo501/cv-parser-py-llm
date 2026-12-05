@@ -1,6 +1,9 @@
 # CVs and generated pipeline data (may contain personal information)
 /cv/
 /ocr pdfs/
+/ocr broken/
+/ocr broken forced/
+/text broken/
 /ready text/
 /output/
 /occurrences.json
@@ -51,3 +54,6 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# OpenAI batch state accompanies CSV exports and contains education data
+*.csv.state.json

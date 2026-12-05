@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 
+from document_text import extract_text
 from models_database import BodyUtenti, Occorrenza, UtenteOccorrenze
 
 EDUCATION_KEYWORDS = (
@@ -109,7 +110,7 @@ def dump_by_keywords(input_folder, keywords, output_file):
     )
     users = []
     for path in files:
-        text = path.read_text(encoding='utf-8', errors='replace')
+        text = extract_text(path)
         occurrences = select_education_text(text, keywords)
         users.append(UtenteOccorrenze(nome=parse_filename(path.name), occorrenze=occurrences))
     database = BodyUtenti(utenti=users).model_dump()

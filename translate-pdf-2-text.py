@@ -9,7 +9,7 @@ def convert_pdf(path, output_dir):
     output = output_dir / (path.stem + '.txt')
     try:
         result = subprocess.run(
-            ['pdftotext', str(path), str(output)],
+            ['pdftotext', '-enc', 'UTF-8', str(path), str(output)],
             capture_output=True,
             text=True,
             check=False,
