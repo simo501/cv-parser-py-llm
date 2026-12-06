@@ -8,7 +8,7 @@ from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 
-from .models import DegreeType
+from .models import DegreeType, InstitutionResolution
 
 
 CATALOG_PATH = Path(__file__).with_name('data') / 'degree_sites.csv.gz'
@@ -59,21 +59,11 @@ def resolve_institution(qualification):
             or not qualification.study_city):
         return None
     subject = search_key(qualification.field_of_study)
-    # The model's subject alone is insufficient to disambiguate a university.
-    quotations = (qualification.evidence, qualification.institution_evidence)
-    if not subject or not any(' ' + subject + ' ' in ' ' + search_key(quote) + ' '
-                              for quote in quotations):
-        return None
     city = search_key(qualification.study_city)
     sites = degree_sites()
     courses = sites.get(city)
     if not courses or city == 'comune estero':
         return None
-    for quote in quotations:
-        context = (' ' + search_key(quote) + ' ').replace(' ' + city + ' ', ' ')
-        if any(' ' + other + ' ' in context for other in sites if other != city):
-            return None
-
     # A shorter subject may be the start of several programme names. All such
     # universities compete, even if only one calls its course exactly that.
     candidates = set()
@@ -94,3 +84,18 @@ def resolve_institution(qualification):
     if attested and len(candidates) == 1:
         return candidates.pop()
     return None
+
+
+def enrich_institution(qualification):
+    """Associate indirect designations without rejecting the model's record."""
+    if qualification.institution_resolution == 'explicit':
+        return
+    if qualification.institution_raw is None and qualification.study_city is None:
+        return
+    try:
+        university = resolve_institution(qualification)
+    except (OSError, ValueError, TypeError, KeyError):
+        university = None
+    qualification.university = university
+    qualification.institution_resolution = (InstitutionResolution.RESOLVED if university
+                                              else InstitutionResolution.AMBIGUOUS)

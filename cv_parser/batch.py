@@ -11,18 +11,18 @@ from pydantic import ValidationError
 
 from .documents import extract_text
 from .models import EducationResult
-from .openai import EmptyEvidenceError, IncompleteResponseError, PROMPT, extract_education
+from .openai import IncompleteResponseError, PROMPT, extract_education
 from .institutions import CATALOG_PATH, RESOLVER_VERSION
 
 CSV_COLUMNS = ['filename', 'university', 'institution_raw', 'study_city', 'institution_resolution',
                'institution_evidence', 'degree_type', 'field_of_study', 'graduation_year',
                'graduation_grade', 'grade_evidence', 'status', 'evidence']
-PIPELINE_VERSION = '2'
+PIPELINE_VERSION = '3'
 
 
 def configuration_hash():
     config = {'prompt': PROMPT, 'schema': EducationResult.model_json_schema(),
-              'resolver': RESOLVER_VERSION, 'catalog_sha256': file_hash(CATALOG_PATH),
+              'validation': 'schema-only', 'resolver': RESOLVER_VERSION, 'catalog_sha256': file_hash(CATALOG_PATH),
               'pdf_text': 'pdftotext-layout'}
     return hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
 
@@ -137,9 +137,7 @@ def run_batch(input_dir, output_path, model, client, use_ocr=True):
             save_state(state_path, records, failed_files)
             write_csv(output_path, records, failed_files)
             # Use fixed messages: exception details can contain CV text or secrets.
-            if isinstance(exc, EmptyEvidenceError):
-                reason = 'model returned empty evidence'
-            elif isinstance(exc, IncompleteResponseError):
+            if isinstance(exc, IncompleteResponseError):
                 reason = 'model response incomplete, refused or unparseable'
             elif isinstance(exc, ValidationError):
                 reason = 'response or saved data failed schema validation'
@@ -154,12 +152,29 @@ def main():
     parser = argparse.ArgumentParser(description='Extract secondary and university education from PDF and text CVs.')
     parser.add_argument('-i', '--input-dir', type=Path, default=Path('raw_data/cv'))
     parser.add_argument('-o', '--output', type=Path, default=Path('raw_data/output/database/education.csv'))
-    parser.add_argument('--model', default=os.environ.get('OPENAI_MODEL', 'gpt-4o-mini'))
+    parser.add_argument('--model')
     parser.add_argument('--no-ocr', action='store_true', help='Use pdftotext directly for digital PDFs')
+    parser.add_argument('--batch', action='store_true', help='Use the asynchronous OpenAI Batch API')
+    parser.add_argument('--limit', type=int, help='Select the first N documents in filename order (Batch)')
+    parser.add_argument('--prepare-only', action='store_true', help='Prepare Batch requests locally')
+    parser.add_argument('--wait', action='store_true', help='Poll Batch jobs every 60 seconds until finished')
+    parser.add_argument('--retry-failed', action='store_true', help='Create new Batch jobs for failed CVs')
+    parser.add_argument('--reimport', action='store_true', help='Reimport downloaded Batch responses locally')
     args = parser.parse_args()
-    if not os.environ.get('OPENAI_API_KEY'):
+    args.model = args.model or os.environ.get('OPENAI_MODEL') or ('gpt-6-luna' if args.batch else 'gpt-4o-mini')
+    if not args.batch and (args.limit is not None or args.prepare_only or args.wait or args.retry_failed or args.reimport):
+        parser.error('These options require --batch')
+    if args.limit is not None and args.limit < 1:
+        parser.error('--limit must be positive')
+    if not args.prepare_only and not args.reimport and not os.environ.get('OPENAI_API_KEY'):
         parser.error('Set OPENAI_API_KEY in the environment')
     try:
+        if args.batch:
+            if args.reimport:
+                from .remote_batch import reimport_saved
+                return reimport_saved(args.output)
+            from .remote_batch import run_remote
+            return run_remote(args)
         from openai import OpenAI
         failures = run_batch(args.input_dir, args.output, args.model, OpenAI(), not args.no_ocr)
         return 1 if failures else 0

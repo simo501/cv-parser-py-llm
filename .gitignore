@@ -60,3 +60,6 @@ Thumbs.db
 
 # OpenAI batch state accompanies CSV exports and contains education data
 *.csv.state.json
+*.csv.batch/
+*.csv.batch.lock
+*.csv.preparing-*/

@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 from cv_parser.models import DegreeType, EducationResult, Qualification, Status
 from cv_parser.documents import extract_text
 from cv_parser.batch import run_batch, write_csv
-from cv_parser.openai import extract_education, InvalidEvidenceError
+from cv_parser.openai import extract_education
 
 
 def qualification(**changes):
@@ -60,13 +60,11 @@ class OpenAIPipelineTests(unittest.TestCase):
         client = SimpleNamespace(responses=SimpleNamespace(parse=Mock(return_value=SimpleNamespace(status='completed', output_parsed=result))))
         self.assertEqual(extract_education(client, 'Università di Roma\nLaurea in Fisica', 'model'), result)
         self.assertFalse(client.responses.parse.call_args.kwargs['store'])
-        with self.assertRaises(InvalidEvidenceError):
-            extract_education(client, 'different text', 'model')
+        self.assertEqual(extract_education(client, 'different text', 'model'), result)
         client.responses.parse.return_value = SimpleNamespace(
             status='completed', output_parsed=EducationResult(education=[qualification(evidence='  ')])
         )
-        with self.assertRaises(ValueError):
-            extract_education(client, 'Laurea in Fisica', 'model')
+        extract_education(client, 'Laurea in Fisica', 'model')
         client.responses.parse.return_value = SimpleNamespace(status='incomplete', output_parsed=None)
         with self.assertRaises(ValueError):
             extract_education(client, 'Laurea in Fisica', 'model')

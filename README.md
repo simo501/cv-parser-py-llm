@@ -43,14 +43,14 @@ filename,university,institution_raw,study_city,institution_resolution,institutio
 - Le categorie sono `LICEO`, `DIPLOMA_SCUOLA_SUPERIORE`, `LAUREA_INDEFINITO`, `LAUREA_TRIENNALE`, `LAUREA_MAGISTRALE`, `LAUREA_MAGISTRALE_CICLO_UNICO`, `MASTER`, `MASTER_I_LIVELLO`, `MASTER_II_LIVELLO`, `DOTTORATO`, `LAUREA_VECCHIO_ORDINAMENTO`, `ALTRO_TITOLO_UNIVERSITARIO`, `UNKNOWN`; i dati mancanti restano vuoti nel CSV.
 - `LAUREA_INDEFINITO` indica una laurea di livello non specificato; `MASTER` un master di tipo non specificato. Non vengono presunti livello o completamento dai soli anni.
 - `evidence` è un breve estratto che identifica il titolo. Anno di conseguimento e stato possono provenire da un altro passaggio chiaramente riferito allo stesso titolo. L’estratto include anno e stato solo se compaiono già nello stesso breve passaggio.
-- `institution_evidence` documenta la dicitura dell’istituzione e `grade_evidence` documenta il voto. I tre estratti possono provenire da parti diverse del CV. Un’intestazione condivisa può sostenere più titoli, mentre ogni voto appartiene al proprio titolo. Python verifica che ciascuna citazione sia una sottostringa esatta del testo inviato. Per confrontare nome originale e voto con le rispettive citazioni normalizza solo gli spazi. L’attribuzione semantica al titolo richiede verifica sui casi dubbi.
+- `institution_evidence` documenta la dicitura dell’istituzione e `grade_evidence` documenta il voto. I tre estratti possono provenire da parti diverse del CV. Un’intestazione condivisa può sostenere più titoli, mentre ogni voto appartiene al proprio titolo. Python verifica esclusivamente il formato della risposta. Conserva citazioni, voti e titoli anche quando differiscono dal testo originale. L’attribuzione semantica al titolo richiede verifica sui casi dubbi.
 - `graduation_grade` contiene il voto finale universitario nella forma originale, inclusi denominatore e lode se indicati (es. `110 e lode/110`). Resta vuoto se manca o non è associabile con certezza al titolo; non contiene voti di singoli esami o della scuola superiore. I risultati precedenti restano leggibili con voto vuoto: per estrarlo nuovamente usa un nuovo output, con nuove richieste API.
 
 Lo script salva incrementalmente un file `<output>.state.json`. Rilancia **lo stesso comando** per saltare i file completati e riprovare quelli falliti. Il controllo usa SHA-256 del file, modello, impostazione OCR, versione della pipeline e impronta di prompt, schema, regole di risoluzione, catalogo MUR e modalità `pdftotext -layout`. Cambiare questi elementi invalida i risultati salvati e comporta nuove richieste API. Per mantenere intatti i CSV precedenti usa un nuovo output. I vecchi stati restano leggibili, con i nuovi campi di provenienza vuoti: ciò non li rende automaticamente validati secondo le nuove regole.
 
 ### Come viene identificato l’ateneo
 
-Per un’istituzione nominata esplicitamente vale il testo del CV, qualunque sia il luogo o l’anno degli studi. Per una laurea con un riferimento indiretto, Python confronta il comune di svolgimento e la materia del titolo con l’offerta formativa nazionale del Ministero dell’Università e della Ricerca (MUR). Sia il comune sia la materia devono comparire nelle citazioni del titolo o dell’istituzione. Il comune si riferisce alla sede del corso, comprese le sedi distaccate. La residenza del candidato e la sede legale dell’ateneo sono informazioni diverse.
+Per un’istituzione nominata esplicitamente vale il testo del CV, qualunque sia il luogo o l’anno degli studi. Per una laurea con un riferimento indiretto, Python confronta il comune di svolgimento e la materia del titolo con l’offerta formativa nazionale del Ministero dell’Università e della Ricerca (MUR). Il comune si riferisce alla sede del corso, comprese le sedi distaccate. La residenza del candidato e la sede legale dell’ateneo sono informazioni diverse.
 
 L’indice locale copre gli anni accademici dal 2001/02 al 2025/26. Con un anno di conseguimento dichiarato, il confronto considera le offerte disponibili nei due anni accademici che si sovrappongono a quell’anno solare. Per esempio, per una laurea del 2017 considera il 2016/17 e il 2017/18. Se l’anno manca, considera l’insieme degli atenei candidati nell’intero periodo coperto. Assegna `resolved` soltanto quando il corso e il comune individuano un unico ateneo identificato nel catalogo. Con più candidati, un anno fuori copertura o dati insufficienti, conserva la dicitura originale e assegna `ambiguous`. La ricerca copre le lauree triennali, magistrali, a ciclo unico e di livello non specificato. Master, dottorati, vecchio ordinamento e scuole restano identificabili tramite il loro nome nel CV.
 
@@ -67,7 +67,47 @@ python scripts/build_institution_catalog.py \
 
 La conversione dei PDF ora usa `pdftotext -layout -enc UTF-8`, sia nel comando batch sia nell’estrazione PDF diretta. Non rigenera automaticamente i `.txt` già presenti; questi potrebbero provenire dalla vecchia conversione. Per il nuovo flusso genera una nuova cartella di testi con `-o`, così da non mescolare le due modalità.
 
-Ogni output deve essere dedicato a una sola cartella; non eseguire due processi sullo stesso output. Se rimuovi file dalla cartella di input, alla successiva esecuzione le relative righe vengono rimosse dal CSV. Non cancellare lo stato se vuoi riprendere il lavoro. Il comando termina con errore se almeno un CV fallisce. L'elaborazione è sequenziale; non c'è ancora parallelismo nelle richieste API.
+Ogni output deve essere dedicato a una sola cartella; non eseguire due processi sullo stesso output. Se rimuovi file dalla cartella di input, alla successiva esecuzione le relative righe vengono rimosse dal CSV. Non cancellare lo stato se vuoi riprendere il lavoro. Il comando termina con errore se almeno un CV fallisce. L’elaborazione ordinaria è sequenziale. L’opzione `--batch` usa il servizio asincrono descritto sotto.
+
+### Elaborazione con OpenAI Batch
+
+Aggiungi `--batch` al comando di estrazione per usare la Batch API. Il modello predefinito per questa modalità è `gpt-6-luna`; `--model` e `OPENAI_MODEL` consentono di cambiarlo. Ogni richiesta invia il testo di un CV e lo schema Structured Outputs. Le risposte vengono validate rispetto allo schema JSON. La ricerca nel catalogo MUR arricchisce i riferimenti indiretti senza respingere il CV.
+
+```sh
+# Prepara localmente 50 documenti, senza richiedere la chiave API
+python extract_education.py --batch --prepare-only --limit 50 \
+  -i "raw_data/ready text" -o raw_data/output/database/education_batch_50.csv
+
+# Invia il lavoro preparato e controlla una volta lo stato
+python extract_education.py --batch --limit 50 \
+  -i "raw_data/ready text" -o raw_data/output/database/education_batch_50.csv
+
+# Riprendi lo stesso lavoro, attendi il completamento e importa il CSV
+python extract_education.py --batch --wait --limit 50 \
+  -i "raw_data/ready text" -o raw_data/output/database/education_batch_50.csv
+
+# Dopo aver raccolto tutti i risultati, reinvia solo i CV falliti
+python extract_education.py --batch --wait --retry-failed --limit 50 \
+  -i "raw_data/ready text" -o raw_data/output/database/education_batch_50.csv
+```
+
+L’invio richiede `OPENAI_API_KEY`. Per tutto il corpus ometti `--limit` e scegli un nuovo output. `--limit` seleziona i primi N file in ordine di nome. Per usare un campione casuale, passa una cartella contenente i testi selezionati.
+
+Il comando conserva richieste JSONL, copie esatte del testo inviato, ID remoti, risposte e stato nella cartella `<output>.batch/`. Mantieni cartella e CSV insieme e ripeti il comando con gli stessi argomenti. Il testo salvato conserva il contenuto inviato al servizio. Cambiare prompt, schema, catalogo, modello, limite o cartella richiede un nuovo output. Questi artefatti contengono dati dei CV e vanno conservati sotto `raw_data/`.
+
+Le richieste vengono suddivise in lavori da massimo 50.000 righe e 190 MB. Il tempo di completamento previsto dalla Batch API arriva a 24 ore. `--wait` controlla ogni 60 secondi; interrompere il comando lascia il lavoro remoto attivo e permette di riprenderlo. Senza `--wait`, il comando restituisce lo stato disponibile e importa gli eventuali risultati già conclusi. Durante l’attesa il CSV contiene solo i risultati raccolti e i fallimenti conosciuti.
+
+Anche i lavori scaduti o cancellati vengono raccolti per conservare i risultati parziali. I CV con errori API, risposte mancanti o formato non valido ricevono `status=FAILED`; `--retry-failed` crea nuove richieste soltanto per questi documenti e può comportare nuovi costi. Gli errori locali di lettura o conversione richiedono la correzione della sorgente e una nuova preparazione. Una disconnessione durante l’invio attiva il recupero del lavoro tramite il suo identificativo locale nei metadati remoti. Se il recupero resta incerto, il comando si ferma e richiede di verificare i lavori nel progetto OpenAI prima di un nuovo invio.
+
+Le citazioni e i voti restano quelli restituiti dal modello, inclusi eventuali voti scolastici. Nessun controllo di corrispondenza con il testo può escludere un titolo o un CV. Per i riferimenti indiretti Python usa città, materia e anno estratti dal modello per cercare un ateneo nel catalogo MUR. Se la ricerca non produce un unico candidato o il catalogo non è leggibile, il riferimento resta ambiguo e l’estrazione viene conservata. Le istituzioni esplicite restano come restituite dal modello.
+
+Per riapplicare schema e ricerca MUR alle risposte già scaricate senza nuove richieste API:
+
+```sh
+python extract_education.py --batch --reimport -o raw_data/output/database/education_gpt6_luna_batch_50.csv
+```
+
+Questa modalità usa un CSV dedicato con stato Batch separato. La modalità sequenziale continua a usare il proprio file `.state.json`. [Guida ufficiale Batch API](https://developers.openai.com/api/docs/guides/batch)
 
 ## Contare i token dei PDF prima dell’estrazione
 
@@ -163,6 +203,7 @@ Il comando principale è `extract_education.py`; il codice importabile è raccol
 | Percorso | Funzione |
 | --- | --- |
 | `extract_education.py` | Avvia la pipeline OpenAI; mantiene il comando principale esistente. |
+| `cv_parser/remote_batch.py` | Prepara, invia e raccoglie i lavori OpenAI Batch. |
 | `cv_parser/batch.py` | Gestisce batch, fingerprint, stato incrementale, errori e CSV. |
 | `cv_parser/openai.py` | Contiene il prompt, la chiamata API e la validazione della risposta. |
 | `cv_parser/models.py` | Definisce lo schema Pydantic e le categorie formative. |
